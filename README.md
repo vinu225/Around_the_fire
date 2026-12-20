@@ -57,16 +57,19 @@ npm run dev:server
 
 ---
 
-## Deploy to AWS (SAM CLI)
+## Deploy to AWS (SAM CLI + Amplify Hosting)
 
 ```bash
+# 1. Bundle Lambda TypeScript + shared engine into backend/dist/handlers.js
+npm run build:backend
+
+# 2. Deploy DynamoDB tables, WebSocket API, HTTP API & Lambdas
 cd backend
-npm install
 sam build
 sam deploy --guided
 ```
 
-Set in `frontend/.env`:
+Set the two `sam deploy` Outputs in **AWS Amplify Hosting** (which auto-reads `amplify.yml`) or `frontend/.env` (see `frontend/.env.example`):
 ```env
 VITE_WS_URL=wss://YOUR-WS-ID.execute-api.REGION.amazonaws.com/prod
 VITE_LEADERBOARD_URL=https://YOUR-HTTP-ID.execute-api.REGION.amazonaws.com/leaderboard

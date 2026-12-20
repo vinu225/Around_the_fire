@@ -4,11 +4,15 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node --experimental-strip-types localServer.ts"
+    "dev": "node --experimental-strip-types localServer.ts",
+    "build": "esbuild handlers.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/handlers.js --external:@aws-sdk/*"
   },
   "dependencies": {
     "@aws-sdk/client-apigatewaymanagementapi": "^3.700.0",
     "@aws-sdk/client-dynamodb": "^3.700.0",
     "@aws-sdk/lib-dynamodb": "^3.700.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }

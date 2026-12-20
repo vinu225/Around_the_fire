@@ -8,6 +8,7 @@
     "dev": "npm --prefix frontend run dev",
     "dev:server": "node --experimental-strip-types backend/localServer.ts",
     "build": "npm --prefix frontend run build",
+    "build:backend": "node frontend/node_modules/esbuild/bin/esbuild backend/handlers.ts --bundle --platform=node --target=node22 --format=cjs --outfile=backend/dist/handlers.js --external:@aws-sdk/*",
     "test": "node --test shared/gameEngine.test.ts"
   }
 }
