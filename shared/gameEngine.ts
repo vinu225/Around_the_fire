@@ -383,7 +383,7 @@ function awardMissionComplete(state: RoomState, now: number, nextMission: Missio
     next.items = {
       ...next.items,
       [`blade-${now}`]: makeWorldItem(`blade-${now}`, 'blade', -1.05, -0.58, now),
-      [`water-stream-${now}`]: makeWorldItem(`water-stream-${now}`, 'water', 1.28, 0.14, now, 2),
+      [`water-stream-${now}`]: makeWorldItem(`water-stream-${now}`, 'water', 0.96, 0.14, now, 2),
       [`food-east-${now}`]: makeWorldItem(`food-east-${now}`, 'food', 0.96, 0.72, now, 1),
       [`med-forest-${now}`]: makeWorldItem(`med-forest-${now}`, 'medkit', -0.92, 0.85, now, 1),
     };
@@ -408,7 +408,7 @@ function awardMissionComplete(state: RoomState, now: number, nextMission: Missio
     next.items = {
       ...next.items,
       [`flare-${now}`]: makeWorldItem(`flare-${now}`, 'flare', -1.22, -0.62, now),
-      [`water-cache-${now}`]: makeWorldItem(`water-cache-${now}`, 'water', 1.18, 0.32, now, 2),
+      [`water-cache-${now}`]: makeWorldItem(`water-cache-${now}`, 'water', 1.06, 0.36, now, 2),
     };
   } else if (nextMission === 'mission5') {
     next.weather = 'blizzard';
@@ -486,7 +486,7 @@ export function createRoomState(
     items: {
       'tent-kit-1': makeWorldItem('tent-kit-1', 'tentKit', -1.08, -0.18, now),
       'food-1': makeWorldItem('food-1', 'food', -0.92, -0.58, now, 2),
-      'water-1': makeWorldItem('water-1', 'water', 1.24, 0.22, now, 2),
+      'water-1': makeWorldItem('water-1', 'water', 0.96, 0.24, now, 2),
       'med-1': makeWorldItem('med-1', 'medkit', -1.42, -0.52, now, 1),
       'food-2': makeWorldItem('food-2', 'food', 0.65, 0.55, now, 1),
     },
@@ -988,6 +988,11 @@ export function advanceState(raw: RoomState, now = Date.now()): RoomState {
     nextWildlife[wid] = entity;
   }
   state.wildlife = nextWildlife;
+
+  // Prune old kill-animation snapshots after 2.2s so state stays tiny
+  if (state.recentKills && state.recentKills.length > 0) {
+    state.recentKills = state.recentKills.filter((k) => now - k.at < 2200);
+  }
 
   // Periodic firewood respawn
   if (Object.keys(state.logs).length < MAX_LOGS && now >= state.nextLogSpawnAt) {
@@ -1732,9 +1737,18 @@ export function applyAction(raw: RoomState, action: ClientAction, now = Date.now
         };
       }
 
+      const nextKills =
+        newHp <= 0
+          ? [
+              ...(state.recentKills ?? []).filter((k) => now - k.at < 2200),
+              { id: target.id, kind: target.kind, x: target.x, y: target.y, facingX: target.facingX, at: now },
+            ]
+          : state.recentKills;
+
       let nextState: RoomState = {
         ...state,
         wildlife: nextWildlife,
+        recentKills: nextKills,
         players: {
           ...state.players,
           [p.id]: {

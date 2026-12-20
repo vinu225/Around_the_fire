@@ -242,6 +242,14 @@ export interface RoomState {
   logs: Record<string, LogItem>;
   items: Record<string, WorldItem>;
   wildlife: Record<string, WildlifeEntity>;
+  recentKills?: {
+    id: string;
+    kind: 'wolf' | 'bear' | 'bigfoot';
+    x: number;
+    y: number;
+    facingX: number;
+    at: number;
+  }[];
   shieldCoverage: number;
   nextLogSpawnAt: number;
   nextWildlifeCheckAt: number;

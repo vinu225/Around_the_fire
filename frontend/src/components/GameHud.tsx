@@ -14,7 +14,6 @@ import {
   Utensils,
   Droplets,
   ThermometerSnowflake,
-  Zap,
   Swords,
   CheckCircle2,
   Circle,
@@ -182,14 +181,14 @@ export function GameHud({
     setBoxSize({ w: el.offsetWidth || 280, h: el.offsetHeight || 124 });
   }, [activeTaskKey, state.phase, showAllTasks]);
 
-  // Spotlight once per day/mission in bottom-center for 2.6s, then smoothly shrink & fly to top-left!
+  // Spotlight once per day/mission in bottom-center for 2s, then smoothly shrink & fly to top-right!
   useEffect(() => {
     if (!missionSpotlightKey) return;
     setShowAllTasks(false);
     setIsSpotlight(true);
     const timer = window.setTimeout(() => {
       setIsSpotlight(false);
-    }, 2600);
+    }, 2000);
     return () => window.clearTimeout(timer);
   }, [missionSpotlightKey]);
 
@@ -389,7 +388,6 @@ export function GameHud({
               <VitalBar icon={<Utensils className="h-3 w-3 text-amber-300" />} value={me.hunger} color="#f59e0b" label="Hunger" />
               <VitalBar icon={<Droplets className="h-3 w-3 text-sky-300" />} value={me.thirst} color="#38bdf8" label="Thirst" />
               <VitalBar icon={<ThermometerSnowflake className="h-3 w-3 text-cyan-200" />} value={me.bodyTemp} color="#67e8f9" label="Body Temp" />
-              <VitalBar icon={<Zap className="h-3 w-3 text-emerald-300" />} value={me.energy} color="#34d399" label="Energy" />
             </div>
           )}
 
