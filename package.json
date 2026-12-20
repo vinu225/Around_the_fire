@@ -1,0 +1,13 @@
+{
+  "name": "keep-the-fire-lit",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Real-time co-op winter campfire survival game on AWS API Gateway WebSockets, Lambda, and DynamoDB",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "dev:server": "node --experimental-strip-types backend/localServer.ts",
+    "build": "npm --prefix frontend run build",
+    "test": "node --test shared/gameEngine.test.ts"
+  }
+}
