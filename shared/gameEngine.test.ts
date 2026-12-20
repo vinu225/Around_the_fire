@@ -71,3 +71,57 @@ test('lazy tick drains warmth and survival vitals', () => {
   assert.ok(later.players.p1.hunger < state.players.p1.hunger);
   assert.ok(later.players.p1.thirst < state.players.p1.thirst);
 });
+
+test('Bigfoot spawns on Mission 5 after flare and blocks helicopter landing until defeated', () => {
+  const now = 1_700_000_000_000;
+  let state = createRoomState('YETI99', 'p1', 'Vinu', 0, now, false);
+  state = applyAction(state, { type: 'startGame', playerId: 'p1', skipPrologue: true }, now).state;
+  state = applyAction(state, { type: 'finishFlareCinematic', playerId: 'p1' }, now + 10).state;
+
+  assert.equal(state.mission.id, 'mission5');
+  const bigfoot = Object.values(state.wildlife).find((w) => w.kind === 'bigfoot');
+  assert.ok(bigfoot, 'Bigfoot must spawn after flare is lit');
+
+  // Force countdown to 0 while Bigfoot is STILL alive -> helicopter MUST hold!
+  state = { ...state, mission: { ...state.mission, rescueCountdownMs: 500 } };
+  state = advanceState(state, now + 1000);
+  assert.equal(state.mission.rescueCountdownMs, 0);
+  assert.equal(state.mission.heliArrived, false, 'Helicopter must not land while Bigfoot is alive');
+  assert.notEqual(state.phase, 'helicopter_cinematic');
+
+  // Equip blade, move next to Bigfoot, and defeat it -> helicopter lands immediately!
+  const bf = Object.values(state.wildlife).find((w) => w.kind === 'bigfoot')!;
+  state = {
+    ...state,
+    players: {
+      ...state.players,
+      p1: {
+        ...state.players.p1,
+        x: bf.x,
+        y: bf.y,
+        inventory: { ...state.players.p1.inventory, blade: true },
+        attackCooldownAt: 0,
+      },
+    },
+  };
+  let t = now + 2000;
+  for (let i = 0; i < 10; i++) {
+    const alive = Object.values(state.wildlife).find((w) => w.kind === 'bigfoot');
+    if (!alive) break;
+    state = {
+      ...state,
+      players: {
+        ...state.players,
+        p1: { ...state.players.p1, x: alive.x, y: alive.y, health: 100, attackCooldownAt: 0 },
+      },
+      warmth: 90,
+    };
+    state = applyAction(state, { type: 'attackWildlife', playerId: 'p1' }, t).state;
+    t += 600;
+  }
+
+  assert.equal(Object.values(state.wildlife).some((w) => w.kind === 'bigfoot'), false);
+  assert.equal(state.mission.heliArrived, true, 'Helicopter must land once Bigfoot is defeated and countdown ended');
+  assert.equal(state.phase, 'helicopter_cinematic');
+  assert.ok(state.players.p1.stats.score >= 500, 'Bigfoot boss bonus must be awarded');
+});

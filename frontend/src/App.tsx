@@ -46,7 +46,7 @@ export function App() {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [lbOpen, setLbOpen] = useState(false);
 
-  const ambientStateRef = useRef<RoomState>(createRoomState('HP204X', 'preview', 'Host', 0, Date.now(), true));
+  const ambientStateRef = useRef<RoomState>(createRoomState('TP204X', 'preview', 'Host', 0, Date.now(), true));
   const roomStateRef = useRef<RoomState | null>(null);
 
   useEffect(() => {
@@ -344,6 +344,7 @@ export function App() {
           onSimulateRace={() => clientRef.current?.send({ type: 'simulateRace', playerId })}
           onTriggerBlizzard={() => clientRef.current?.send({ type: 'triggerBlizzard', playerId })}
           onSpawnWolf={() => clientRef.current?.send({ type: 'spawnWolf', playerId })}
+          onSpawnBigfoot={() => clientRef.current?.send({ type: 'spawnBigfoot', playerId })}
           onToggleDisconnect={() =>
             clientRef.current?.send({ type: isLocalDisconnected ? 'reconnect' : 'disconnect', playerId })
           }

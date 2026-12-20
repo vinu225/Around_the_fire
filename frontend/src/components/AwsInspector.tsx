@@ -1,4 +1,4 @@
-import { X, Zap, WifiOff, RefreshCw, ShieldCheck, CloudSnow, Dog } from 'lucide-react';
+import { X, Zap, WifiOff, RefreshCw, ShieldCheck, CloudSnow, Dog, Skull } from 'lucide-react';
 import type { RoomState, TransportMode } from '@shared/types';
 
 interface AwsInspectorProps {
@@ -9,6 +9,7 @@ interface AwsInspectorProps {
   onSimulateRace: () => void;
   onTriggerBlizzard: () => void;
   onSpawnWolf: () => void;
+  onSpawnBigfoot: () => void;
   onToggleDisconnect: () => void;
 }
 
@@ -20,6 +21,7 @@ export function AwsInspector({
   onSimulateRace,
   onTriggerBlizzard,
   onSpawnWolf,
+  onSpawnBigfoot,
   onToggleDisconnect,
 }: AwsInspectorProps) {
   const { metrics } = state;
@@ -92,6 +94,15 @@ export function AwsInspector({
         >
           <Dog className="h-3 w-3" />
           <span>Spawn Wolf</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onSpawnBigfoot}
+          className="col-span-2 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-red-400/45 bg-red-600/20 px-3 py-2 text-[11px] font-bold text-red-100 hover:bg-red-600/30"
+        >
+          <Skull className="h-3.5 w-3.5 text-red-300" />
+          <span>Spawn Bigfoot Boss</span>
         </button>
 
         <button

@@ -22,7 +22,7 @@ export function EndScreen({ state, onRestart, onOpenLeaderboard, onLeave }: EndS
   const missionsDone = state.mission.completedMissions.length + (victory ? 1 : 0);
 
   const handleShare = () => {
-    const msg = `Keep the Fire Alive: Lost in the Himalayas (${state.code})\n${
+    const msg = `Keep the Fire Alive: Lost in Taipei (${state.code})\n${
       victory ? 'RESCUED!' : 'Expedition Lost'
     } · Team Score: ${totalScore} pts · Missions: ${missionsDone}/5 · Resources: ${totalResources} · Wildlife Survived: ${totalWildlife}`;
     void navigator.clipboard?.writeText(msg);
@@ -46,7 +46,7 @@ export function EndScreen({ state, onRestart, onOpenLeaderboard, onLeave }: EndS
         </h2>
         <p className="mt-1.5 text-xs text-slate-200/85">
           {victory
-            ? 'Helicopter HP-9 lifted your crew above the Himalayan fog!'
+            ? 'Helicopter TP-9 lifted your crew above the Taipei fog!'
             : state.defeatReason ?? 'The freezing blizzard claimed the campsite.'}
         </p>
 

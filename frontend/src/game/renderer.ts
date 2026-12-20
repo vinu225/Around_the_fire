@@ -1,10 +1,10 @@
 /**
- * Keep the Fire Alive: Lost in the Himalayas — 60 FPS HTML5 Canvas World Renderer.
+ * Keep the Fire Alive: Lost in Taipei — 60 FPS HTML5 Canvas World Renderer.
  * Preserves the original campfire, parallax mountains, swaying pines, scarf physics,
  * windward shield arc, footprints, embers & frost vignette — and adds:
- *  - Smooth camera follow across the explorable Himalayan forest
+ *  - Smooth camera follow across the explorable Taipei mountain forest
  *  - Dynamic day/night sky cycle driven by simulated clockMinutes
- *  - Flight HP-204 aircraft wreckage, scattered luggage, Frozen Stream, North Ridge LZ
+ *  - Flight TP-204 aircraft wreckage, scattered luggage, Frozen Stream, North Ridge LZ
  *  - Deployable Survival Tent, Camp Radio mast, world items, Wolves & Bears
  *  - Active Red Emergency Flare beacon & Rescue Helicopter landing with searchlight
  *  - Mission landmark edge compass arrow so players never get lost in fog
@@ -118,7 +118,7 @@ export class WinterRenderer {
       });
     }
 
-    // Forest ring & scattered pines across the Himalayan valley (keep landmarks open!)
+    // Forest ring & scattered pines across the Taipei mountain valley (keep landmarks open!)
     const landmarks = Object.values(WORLD_LANDMARKS);
     let seed = 4219;
     const rand = () => {
@@ -460,7 +460,7 @@ export class WinterRenderer {
     ctx.ellipse(0, 12, 92, 34, -0.18, 0, Math.PI * 2);
     ctx.fill();
 
-    // Tilted broken passenger fuselage (Flight HP-204)
+    // Tilted broken passenger fuselage (Flight TP-204)
     ctx.save();
     ctx.rotate(-0.18);
     // Wing
@@ -515,7 +515,7 @@ export class WinterRenderer {
     ctx.arc(-40 + Math.sin(this.time * 2) * 8, smY, 14, 0, Math.PI * 2);
     ctx.fill();
 
-    this.drawLandmarkLabel(ctx, 'FLIGHT HP-204 WRECKAGE', 0, 48, '#fca5a5');
+    this.drawLandmarkLabel(ctx, 'FLIGHT TP-204 WRECKAGE', 0, 48, '#fca5a5');
     ctx.restore();
   }
 
@@ -814,6 +814,10 @@ export class WinterRenderer {
   }
 
   private drawWildlife(ctx: CanvasRenderingContext2D, w: WildlifeEntity, x: number, y: number) {
+    if (w.kind === 'bigfoot') {
+      this.drawBigfoot(ctx, w, x, y);
+      return;
+    }
     const isBear = w.kind === 'bear';
     const bob = Math.abs(Math.sin(this.time * (w.state === 'stalk' ? 11 : 5))) * 3;
     ctx.save();
@@ -862,6 +866,107 @@ export class WinterRenderer {
       isBear ? -42 : -30,
       '#fca5a5'
     );
+    ctx.restore();
+  }
+
+  private drawBigfoot(ctx: CanvasRenderingContext2D, w: WildlifeEntity, x: number, y: number) {
+    const t = this.time;
+    const stomp = Math.abs(Math.sin(t * 7.5)) * 5;
+    const armSwing = Math.sin(t * 7.5) * 6;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Subtle danger aura on the snow beneath Bigfoot
+    const aura = ctx.createRadialGradient(0, 6, 8, 0, 6, 56 + pulse * 8);
+    aura.addColorStop(0, 'rgba(239, 68, 68, 0.34)');
+    aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 56 + pulse * 8, 28 + pulse * 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Heavy shadow
+    ctx.fillStyle = 'rgba(4, 10, 20, 0.62)';
+    ctx.beginPath();
+    ctx.ellipse(0, 12, 32, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.scale(w.facingX < 0 ? -1 : 1, 1);
+    ctx.translate(0, -stomp);
+
+    // Huge shaggy legs / feet
+    ctx.fillStyle = '#2d1c15';
+    ctx.beginPath();
+    ctx.roundRect(-16, -12, 12, 24, 5);
+    ctx.roundRect(4, -12, 12, 24, 5);
+    ctx.fill();
+
+    // Back arm
+    ctx.fillStyle = '#2a1a13';
+    ctx.beginPath();
+    ctx.roundRect(14, -46 + armSwing, 13, 36, 6);
+    ctx.fill();
+
+    // Broad muscular furry torso
+    ctx.fillStyle = '#3b261c';
+    ctx.beginPath();
+    ctx.roundRect(-24, -56, 48, 48, 16);
+    ctx.fill();
+
+    // Snow-dusted shaggy shoulder fur tufts
+    ctx.fillStyle = 'rgba(226, 238, 250, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(-12, -52, 11, 5, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(12, -52, 11, 5, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Front swinging arm
+    ctx.fillStyle = '#332018';
+    ctx.beginPath();
+    ctx.roundRect(-28, -46 - armSwing, 13, 38, 6);
+    ctx.fill();
+
+    // Head with pronounced brow ridge
+    ctx.fillStyle = '#3b261c';
+    ctx.beginPath();
+    ctx.arc(2, -66, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5c4033';
+    ctx.beginPath();
+    ctx.ellipse(6, -63, 10, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fierce glowing crimson-amber eyes
+    ctx.fillStyle = '#ff3b30';
+    ctx.beginPath();
+    ctx.arc(5, -67, 2.7, 0, Math.PI * 2);
+    ctx.arc(12, -67, 2.7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Open roaring mouth
+    ctx.fillStyle = '#140c0a';
+    ctx.beginPath();
+    ctx.roundRect(5, -60, 9, 4.5, 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Always-visible Boss HP bar above Bigfoot
+    const barW = 68;
+    const hpPct = Math.max(0, w.health / w.maxHealth);
+    ctx.fillStyle = 'rgba(10, 15, 26, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(-barW / 2 - 2, -97, barW + 4, 10, 4);
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.roundRect(-barW / 2, -95, barW * hpPct, 6, 3);
+    ctx.fill();
+
+    this.drawLandmarkLabel(ctx, `BIGFOOT · ${Math.ceil(w.health)} HP`, 0, -109, '#fecaca');
     ctx.restore();
   }
 

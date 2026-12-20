@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Flame,
   Wind,
@@ -23,6 +23,9 @@ import {
   Share2,
   CloudSnow,
   Clock,
+  ChevronDown,
+  ChevronUp,
+  Compass,
 } from 'lucide-react';
 import { formatSimClock } from '@shared/gameEngine';
 import {
@@ -52,6 +55,35 @@ interface GameHudProps {
   onShieldDown: () => void;
   onShieldUp: () => void;
 }
+
+const OBJECTIVE_HINTS: Record<string, string> = {
+  // Day 1
+  explore_crash: 'Head West to the Flight TP-204 wreckage',
+  collect_wood: 'Walk near glowing logs and press E',
+  find_food: 'Pick up trail rations near the wreckage or camp',
+  deploy_tent: 'Grab the teal Tent kit (West), then press E near camp',
+  build_fire: 'Return to the fire pit and press E with wood',
+  survive_night: 'Keep fire lit or press E at the tent to rest +1 hr',
+  // Day 2
+  find_blade: 'Search West around the plane wreckage (E)',
+  find_water: 'Head East to the Frozen Stream (E)',
+  explore_deep: 'Scout Bear Hollow Woods to the South-East',
+  gather_more_wood: 'Use E near logs — Blade grants bonus wood',
+  return_camp: 'Follow the warmth back to the central campfire',
+  // Mission 3
+  find_battery: 'Search the West wreckage for the yellow Battery',
+  install_battery: 'Bring battery to the Camp Radio and press E',
+  activate_radio: 'Press E at the Camp Radio to call Rescue',
+  // Mission 4
+  find_flare: 'Search the West wreckage for the red Flare',
+  reach_clearing: 'Head North to the open Ridge Clearing (LZ)',
+  fire_flare: 'Stand on the North Ridge LZ and press E',
+  // Mission 5
+  defeat_bigfoot: 'Press F repeatedly to kill Bigfoot — Blade deals heavy damage',
+  hold_countdown: 'Keep warmth > 0% until the chopper arrives',
+  keep_fire: 'Stoke firewood (E) and shield gusts (Space)',
+  board_heli: 'Run North to the LZ and press E to board!',
+};
 
 const MODE_BADGE: Record<TransportMode, { label: string; dot: string }> = {
   'aws-ws': { label: 'AWS WebSocket', dot: 'bg-emerald-400' },
@@ -107,6 +139,15 @@ export function GameHud({
   onShieldUp,
 }: GameHudProps) {
   const [copied, setCopied] = useState(false);
+  const [showAllTasks, setShowAllTasks] = useState(false);
+  const [isSpotlight, setIsSpotlight] = useState(true);
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 720,
+  }));
+  const [boxSize, setBoxSize] = useState({ w: 280, h: 124 });
+  const taskBoxRef = useRef<HTMLDivElement | null>(null);
+
   const me = state.players[localPlayerId];
   const warmth = Math.round(state.warmth);
   const isDanger = warmth <= 26;
@@ -115,6 +156,53 @@ export function GameHud({
   const modeInfo = MODE_BADGE[mode];
   const otherAlly = Object.values(state.players).find((p) => p.id !== localPlayerId && p.connected);
   const rescueHrs = (state.mission.rescueCountdownMs / state.mission.rescueMaxMs) * 3;
+
+  // One-task-at-a-time derivation: show strictly the next incomplete objective
+  const totalTasks = state.mission.objectives.length;
+  const completedCount = state.mission.objectives.filter((o) => o.done).length;
+  const currentTaskIdx = state.mission.objectives.findIndex((o) => !o.done);
+  const activeTask =
+    currentTaskIdx >= 0 ? state.mission.objectives[currentTaskIdx] : null;
+  const stepNumber = currentTaskIdx >= 0 ? currentTaskIdx + 1 : totalTasks;
+  const chapterTag = state.mission.title.split('·')[0]?.trim() || state.mission.title;
+  const activeTaskKey = state.phase === 'playing' ? `${state.mission.id}:${activeTask?.id ?? 'done'}` : '';
+  const missionSpotlightKey = state.phase === 'playing' ? state.mission.id : '';
+
+  // Keep viewport metrics fresh on window resize
+  useEffect(() => {
+    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Measure unscaled natural box height when docked/updated so bottom-center math is exact
+  useEffect(() => {
+    if (!taskBoxRef.current || state.phase !== 'playing') return;
+    const el = taskBoxRef.current;
+    setBoxSize({ w: el.offsetWidth || 280, h: el.offsetHeight || 124 });
+  }, [activeTaskKey, state.phase, showAllTasks]);
+
+  // Spotlight once per day/mission in bottom-center for 2.6s, then smoothly shrink & fly to top-left!
+  useEffect(() => {
+    if (!missionSpotlightKey) return;
+    setShowAllTasks(false);
+    setIsSpotlight(true);
+    const timer = window.setTimeout(() => {
+      setIsSpotlight(false);
+    }, 2600);
+    return () => window.clearTimeout(timer);
+  }, [missionSpotlightKey]);
+
+  // Hardware-accelerated transform from top-right anchor -> large bottom-center spotlight
+  const edgePad = viewport.w < 640 ? 12 : 16;
+  const topAnchor = viewport.w < 640 ? 52 : 56;
+  const bottomClearance = viewport.w < 640 ? 128 : 118;
+  const spotScale = viewport.w < 640 ? 1.06 : 1.28;
+  const spotDx = Math.round((boxSize.w * spotScale) / 2 + edgePad - viewport.w / 2);
+  const spotDy = Math.max(0, Math.round(viewport.h - boxSize.h * spotScale - bottomClearance - topAnchor));
+  const taskTransform = isSpotlight
+    ? `translate3d(${spotDx}px, ${spotDy}px, 0) scale(${spotScale})`
+    : 'translate3d(0px, 0px, 0) scale(1)';
 
   const handleCopy = () => {
     void navigator.clipboard?.writeText(state.code);
@@ -135,9 +223,142 @@ export function GameHud({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-3 sm:p-4">
+      {/* ANIMATED ONE-TASK-AT-A-TIME BOX: starts large in bottom-center, shrinks & flies smoothly to top-right */}
+      {state.phase === 'playing' && (
+        <div
+          ref={taskBoxRef}
+          onClick={() => {
+            if (isSpotlight) setIsSpotlight(false);
+          }}
+          style={{
+            transformOrigin: 'top right',
+            transform: taskTransform,
+            transition:
+              'transform 820ms cubic-bezier(0.22, 1, 0.36, 1), border-color 650ms ease, box-shadow 650ms ease',
+            borderColor: isSpotlight ? 'rgba(252, 211, 77, 0.65)' : undefined,
+            boxShadow: isSpotlight
+              ? '0 22px 60px rgba(0,0,0,0.62), 0 0 32px rgba(251,191,36,0.28)'
+              : undefined,
+          }}
+          title={isSpotlight ? 'Click to pin task to top-right' : undefined}
+          className={`pointer-events-auto glass-warm fixed top-[52px] right-3 sm:top-[56px] sm:right-4 z-20 w-[268px] sm:w-[292px] rounded-2xl p-3.5 will-change-transform ${
+            isSpotlight ? 'cursor-pointer' : ''
+          }`}
+        >
+          {/* Chapter label + step counter + score */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300/95">
+              {chapterTag} · Task {stepNumber}/{totalTasks}
+            </span>
+            <span className="font-mono-num rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+              {me?.stats.score ?? 0} pts
+            </span>
+          </div>
+
+          {/* Segmented progress bar */}
+          <div className="mt-2 flex items-center gap-1">
+            {state.mission.objectives.map((o) => {
+              const isCurrent = activeTask?.id === o.id;
+              return (
+                <span
+                  key={o.id}
+                  className={`h-1 flex-1 rounded-full transition-all duration-300 ${
+                    o.done
+                      ? 'bg-emerald-400'
+                      : isCurrent
+                        ? 'bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.75)]'
+                        : 'bg-white/15'
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          {/* SINGLE ACTIVE TASK */}
+          {activeTask ? (
+            <div className="mt-3">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[13.5px] font-semibold leading-snug text-amber-50">
+                  {activeTask.label}
+                </p>
+                {activeTask.target && (
+                  <span className="font-mono-num shrink-0 rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-200 ring-1 ring-amber-300/35">
+                    {activeTask.current ?? 0}/{activeTask.target}
+                  </span>
+                )}
+              </div>
+              {OBJECTIVE_HINTS[activeTask.id] && (
+                <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-sky-100/80">
+                  <Compass className="mt-0.5 h-3 w-3 shrink-0 text-amber-300/85" />
+                  <span>{OBJECTIVE_HINTS[activeTask.id]}</span>
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="mt-3 flex items-center gap-2 text-xs font-semibold text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>All tasks complete!</span>
+            </div>
+          )}
+
+          {/* Footer: count + optional checklist expand */}
+          <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2">
+            <span className="text-[10px] text-slate-400">
+              {completedCount}/{totalTasks} done
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsSpotlight(false);
+                setShowAllTasks((v) => !v);
+              }}
+              className="flex cursor-pointer items-center gap-1 text-[10px] font-semibold text-slate-300 transition hover:text-amber-200"
+            >
+              <span>{showAllTasks ? 'Focus view' : 'View all'}</span>
+              {showAllTasks ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            </button>
+          </div>
+
+          {showAllTasks && (
+            <div className="mt-2 space-y-1 border-t border-white/8 pt-2">
+              {state.mission.objectives.map((o) => {
+                const isCurrent = activeTask?.id === o.id;
+                return (
+                  <div
+                    key={o.id}
+                    className={`flex items-start gap-1.5 text-[10.5px] leading-tight ${
+                      o.done
+                        ? 'text-emerald-300/70 line-through'
+                        : isCurrent
+                          ? 'font-semibold text-amber-100'
+                          : 'text-slate-400'
+                    }`}
+                  >
+                    {o.done ? (
+                      <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                    ) : (
+                      <Circle
+                        className={`mt-0.5 h-3 w-3 shrink-0 ${
+                          isCurrent ? 'text-amber-300' : 'text-slate-500'
+                        }`}
+                      />
+                    )}
+                    <span>
+                      {o.label}
+                      {o.target ? ` (${o.current ?? 0}/${o.target})` : ''}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TOP ROW */}
       <div className="flex items-start justify-between gap-2.5">
-        {/* Top-left: Campfire Warmth + 5 Survival Vitals */}
+        {/* Top-left: Campfire Warmth & 5 Survival Vitals */}
         <div className="pointer-events-auto glass-warm w-[235px] sm:w-[258px] rounded-2xl p-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
@@ -186,13 +407,21 @@ export function GameHud({
 
         {/* Top-center: Wind / Rescue Countdown banner */}
         <div className="hidden md:flex flex-col items-center gap-2">
-          {state.mission.id === 'mission5' && state.phase === 'playing' && (
-            <div className="rounded-full border border-rose-300/60 bg-rose-950/80 px-4 py-1.5 text-xs font-bold text-rose-100 backdrop-blur-md">
-              {state.mission.heliArrived
-                ? 'HELICOPTER AT LZ — RUN NORTH & PRESS E!'
-                : `RESCUE HELI ETA: ${rescueHrs.toFixed(1)} HRS`}
-            </div>
-          )}
+          {state.mission.id === 'mission5' && state.phase === 'playing' && (() => {
+            const bigfootAlive = Object.values(state.wildlife).some((w) => w.kind === 'bigfoot');
+            const label = state.mission.heliArrived
+              ? 'HELICOPTER AT LZ — RUN NORTH & PRESS E!'
+              : bigfootAlive && state.mission.rescueCountdownMs <= 0
+                ? 'HELI HOLDING — KILL BIGFOOT TO CLEAR LZ!'
+                : bigfootAlive
+                  ? `BIGFOOT ACTIVE · HELI ETA: ${rescueHrs.toFixed(1)} HRS`
+                  : `RESCUE HELI ETA: ${rescueHrs.toFixed(1)} HRS`;
+            return (
+              <div className="rounded-full border border-rose-300/60 bg-rose-950/80 px-4 py-1.5 text-xs font-bold text-rose-100 backdrop-blur-md">
+                {label}
+              </div>
+            );
+          })()}
           {(isTelegraph || isGale) && state.phase === 'playing' && (
             <div
               className={`animate-pulse-banner flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold backdrop-blur-md ${
@@ -211,7 +440,7 @@ export function GameHud({
           )}
         </div>
 
-        {/* Top-right: Controls + Active Mission Tracker */}
+        {/* Top-right: Quick Controls (docked Task Box sits cleanly beneath) */}
         <div className="pointer-events-auto flex flex-col items-end gap-2">
           <div className="flex items-center gap-1.5">
             <button
@@ -249,39 +478,6 @@ export function GameHud({
               <LogOut className="h-3.5 w-3.5" />
             </button>
           </div>
-
-          {state.phase === 'playing' && (
-            <div className="glass-warm hidden sm:block w-[245px] rounded-2xl p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                  {state.mission.title}
-                </span>
-                <span className="font-mono-num text-[10px] font-bold text-amber-100">
-                  {me?.stats.score ?? 0} pts
-                </span>
-              </div>
-              <div className="mt-2 space-y-1">
-                {state.mission.objectives.map((o) => (
-                  <div
-                    key={o.id}
-                    className={`flex items-start gap-1.5 text-[10.5px] leading-tight ${
-                      o.done ? 'text-emerald-300/80 line-through' : 'text-slate-200'
-                    }`}
-                  >
-                    {o.done ? (
-                      <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
-                    ) : (
-                      <Circle className="mt-0.5 h-3 w-3 shrink-0 text-amber-300/75" />
-                    )}
-                    <span>
-                      {o.label}
-                      {o.target ? ` (${o.current ?? 0}/${o.target})` : ''}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -289,7 +485,7 @@ export function GameHud({
       {state.phase === 'lobby' && (
         <div className="pointer-events-auto mx-auto mt-auto mb-5 w-full max-w-md rounded-2xl glass-warm p-5 text-center">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300">
-            Himalayan Rescue Lobby · Room {state.code}
+            Taipei Rescue Lobby · Room {state.code}
           </p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {Object.values(state.players).map((p) => (

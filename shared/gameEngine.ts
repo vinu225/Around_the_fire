@@ -130,7 +130,7 @@ function makeMission(id: MissionId, now: number, completedMissions: MissionId[] 
         title: 'Day 1 · Survive the First Night',
         subtitle: 'Establish shelter near camp and keep the fire burning until morning.',
         objectives: [
-          { id: 'explore_crash', label: 'Inspect Flight HP-204 wreckage (West)', done: false },
+          { id: 'explore_crash', label: 'Inspect Flight TP-204 wreckage (West)', done: false },
           { id: 'collect_wood', label: 'Collect firewood', done: false, current: 0, target: 3 },
           { id: 'find_food', label: 'Locate trail rations', done: false },
           { id: 'deploy_tent', label: 'Find & deploy the Survival Tent', done: false },
@@ -181,8 +181,9 @@ function makeMission(id: MissionId, now: number, completedMissions: MissionId[] 
         ...base,
         id,
         title: 'Final Mission · The Rescue',
-        subtitle: 'Hold out through the final Himalayan blizzard until the chopper lands!',
+        subtitle: 'Survive the blizzard and defeat Bigfoot so the helicopter can land!',
         objectives: [
+          { id: 'defeat_bigfoot', label: 'Defeat Bigfoot to clear the LZ', done: false },
           { id: 'hold_countdown', label: 'Survive 3-hour rescue countdown', done: false },
           { id: 'keep_fire', label: 'Keep the campfire burning', done: false },
           { id: 'board_heli', label: 'Board the rescue helicopter (LZ)', done: false },
@@ -257,12 +258,13 @@ function spawnLog(state: RoomState, now: number, nearX?: number, nearY?: number)
 
 function spawnWildlife(
   state: RoomState,
-  kind: 'wolf' | 'bear',
+  kind: 'wolf' | 'bear' | 'bigfoot',
   x: number,
   y: number,
   now: number
 ): RoomState {
   const id = `${kind}-${now}-${Math.floor(Math.random() * 999)}`;
+  const maxHealth = kind === 'bigfoot' ? 320 : kind === 'bear' ? 110 : 55;
   const entity: WildlifeEntity = {
     id,
     kind,
@@ -270,8 +272,8 @@ function spawnWildlife(
     y,
     homeX: x,
     homeY: y,
-    health: kind === 'bear' ? 110 : 55,
-    maxHealth: kind === 'bear' ? 110 : 55,
+    health: maxHealth,
+    maxHealth,
     state: 'patrol',
     targetPlayerId: null,
     attackCooldownAt: 0,
@@ -282,6 +284,10 @@ function spawnWildlife(
     ...state,
     wildlife: { ...state.wildlife, [id]: entity },
   };
+}
+
+function isBigfootAlive(state: RoomState): boolean {
+  return Object.values(state.wildlife).some((w) => w.kind === 'bigfoot');
 }
 
 function makePlayer(
@@ -412,9 +418,16 @@ function awardMissionComplete(state: RoomState, now: number, nextMission: Missio
       strength: 0.78,
       nextChangeAt: now + 5500,
     };
-    next = spawnWildlife(next, 'wolf', -0.85, -1.18, now + 1);
+    // Bigfoot emerges when the flare lights! Helicopter cannot land until Bigfoot is defeated.
+    next = spawnWildlife(next, 'bigfoot', 0.14, -0.98, now + 1);
     next = spawnLog(next, now + 2, 0.45, -0.78);
     next = spawnLog(next, now + 3, -0.52, 0.62);
+    next.events = makeEvent(
+      next.events,
+      now,
+      'wildlife',
+      'A towering BIGFOOT emerged from the blizzard! Kill it so the helicopter can land!'
+    );
   }
 
   return next;
@@ -444,7 +457,7 @@ export function createRoomState(
     temperatureC: -6,
     durationMs: ROUND_DURATION_MS,
     elapsedMs: 0,
-    clockMinutes: 18 * 60 + 20, // 18:20 Himalayan dusk
+    clockMinutes: 18 * 60 + 20, // 18:20 Taipei dusk
     day: 1,
     weather: 'snow',
     nextWeatherAt: now + 18_000,
@@ -483,7 +496,7 @@ export function createRoomState(
     nextWildlifeCheckAt: now + 8000,
     hostId,
     seed,
-    events: makeEvent([], now, 'system', `Flight HP-204 room ${code} created on AWS state engine.`),
+    events: makeEvent([], now, 'system', `Flight TP-204 room ${code} created on AWS state engine.`),
     metrics: {
       version: 1,
       lastUpdatedAt: now,
@@ -616,6 +629,7 @@ function updateMissionChecks(raw: RoomState, now: number): RoomState {
     state = { ...state, mission: nextM };
   } else if (m.id === 'mission5') {
     let nextM = m;
+    nextM = setObjDone(nextM, 'defeat_bigfoot', !isBigfootAlive(state));
     if (m.rescueCountdownMs <= 0) nextM = setObjDone(nextM, 'hold_countdown', true);
     nextM = setObjDone(nextM, 'keep_fire', state.warmth > 0);
     const livingPlayers = players.filter((p) => !p.downed && p.connected);
@@ -638,7 +652,7 @@ function updateMissionChecks(raw: RoomState, now: number): RoomState {
         players: nextPlayers,
         mission: nextM,
         phase: 'victory',
-        events: makeEvent(state.events, now, 'mission', 'RESCUED! Helicopter HP-9 lifted off safely!'),
+        events: makeEvent(state.events, now, 'mission', 'RESCUED! Helicopter TP-9 lifted off safely!'),
       };
     }
     state = { ...state, mission: nextM };
@@ -697,7 +711,7 @@ export function advanceState(raw: RoomState, now = Date.now()): RoomState {
     if (nextW === 'blizzard') {
       state.events = makeEvent(state.events, now, 'warn', 'A heavy snowstorm is approaching!');
     } else if (nextW === 'fog') {
-      state.events = makeEvent(state.events, now, 'info', 'Dense Himalayan fog reduced visibility.');
+      state.events = makeEvent(state.events, now, 'info', 'Dense Taipei mountain fog reduced visibility.');
     }
   }
 
@@ -775,20 +789,30 @@ export function advanceState(raw: RoomState, now = Date.now()): RoomState {
       (state.warmth > 50 ? 2 : 0)
   );
 
-  // Mission 5: 3-hour rescue countdown
+  // Mission 5: 3-hour rescue countdown + Bigfoot landing gate
   if (state.mission.id === 'mission5' && !state.mission.heliArrived) {
-    const nextCd = Math.max(0, state.mission.rescueCountdownMs - dtMs);
+    const prevCd = state.mission.rescueCountdownMs;
+    const nextCd = Math.max(0, prevCd - dtMs);
     state.mission = { ...state.mission, rescueCountdownMs: nextCd };
-    if (nextCd === 0) {
+    const bigfootAlive = isBigfootAlive(state);
+    if (nextCd === 0 && !bigfootAlive) {
       state.mission = { ...state.mission, heliArrived: true };
       state.phase = 'helicopter_cinematic';
       state.events = makeEvent(
         state.events,
         now,
         'mission',
-        'Rescue helicopter spotted! Reach the North Ridge LZ to board!'
+        'Bigfoot is defeated and LZ is clear! Helicopter TP-9 is landing!'
       );
       return state;
+    }
+    if (prevCd > 0 && nextCd === 0 && bigfootAlive) {
+      state.events = makeEvent(
+        state.events,
+        now,
+        'warn',
+        'Helicopter holding overhead! Kill BIGFOOT to clear the landing zone!'
+      );
     }
   }
 
@@ -881,7 +905,7 @@ export function advanceState(raw: RoomState, now = Date.now()): RoomState {
 
     // Find nearest visible player not hidden in tent
     let target: PlayerState | null = null;
-    let bestD = entity.kind === 'wolf' ? 1.15 : 0.92;
+    let bestD = entity.kind === 'bigfoot' ? 2.4 : entity.kind === 'wolf' ? 1.15 : 0.92;
     for (const p of Object.values(state.players)) {
       if (!p.connected || p.downed || p.hidingInTent) continue;
       const d = dist(entity.x, entity.y, p.x, p.y);
@@ -892,14 +916,14 @@ export function advanceState(raw: RoomState, now = Date.now()): RoomState {
     }
 
     if (target) {
-      // Campfire glare pushes wolves slightly back if fire is roaring
+      // Campfire glare pushes wolves slightly back if fire is roaring (Bigfoot ignores fire!)
       if (entity.kind === 'wolf' && state.warmth > 70 && dFire < 0.52) {
         entity.state = 'flee';
         entity.fleeUntil = now + 2600;
       } else {
-        entity.state = bestD < 0.2 ? 'attack' : 'stalk';
+        entity.state = bestD < 0.24 ? 'attack' : 'stalk';
         entity.targetPlayerId = target.id;
-        const speed = entity.kind === 'wolf' ? 0.36 : 0.24;
+        const speed = entity.kind === 'bigfoot' ? 0.29 : entity.kind === 'wolf' ? 0.36 : 0.24;
         const dx = target.x - entity.x;
         const dy = target.y - entity.y;
         const len = Math.max(0.01, Math.hypot(dx, dy));
@@ -907,12 +931,15 @@ export function advanceState(raw: RoomState, now = Date.now()): RoomState {
         entity.y += (dy / len) * speed * dtSec;
         entity.facingX = dx / len;
 
-        if (bestD < 0.22 && now >= entity.attackCooldownAt) {
-          entity.attackCooldownAt = now + (entity.kind === 'bear' ? 2400 : 1850);
-          const dmg = entity.kind === 'bear' ? 22 : 12;
+        const attackRange = entity.kind === 'bigfoot' ? 0.28 : 0.22;
+        if (bestD < attackRange && now >= entity.attackCooldownAt) {
+          entity.attackCooldownAt = now + (entity.kind === 'bigfoot' ? 2100 : entity.kind === 'bear' ? 2400 : 1850);
+          const dmg = entity.kind === 'bigfoot' ? 28 : entity.kind === 'bear' ? 22 : 12;
           const victim = state.players[target.id];
           if (victim) {
             const stoleWood = entity.kind === 'wolf' && victim.inventory.wood > 0;
+            const creatureLabel =
+              entity.kind === 'bigfoot' ? 'BIGFOOT' : entity.kind === 'bear' ? 'Bear' : 'Wolf';
             state.players = {
               ...state.players,
               [victim.id]: {
@@ -928,7 +955,7 @@ export function advanceState(raw: RoomState, now = Date.now()): RoomState {
               state.events,
               now,
               'wildlife',
-              `${entity.kind === 'bear' ? 'Bear' : 'Wolf'} attacked ${victim.name}${stoleWood ? ' & stole 1 wood!' : '!'}`
+              `${creatureLabel} attacked ${victim.name}${stoleWood ? ' & stole 1 wood!' : '!'}`
             );
             state.lastBurst = {
               id: `hurt-${now}`,
@@ -975,7 +1002,7 @@ export function advanceState(raw: RoomState, now = Date.now()): RoomState {
   const living = Object.values(state.players).filter((p) => p.connected && !p.downed);
   if (living.length === 0 && Object.values(state.players).some((p) => p.connected)) {
     state.phase = 'defeat';
-    state.defeatReason = 'All survivors succumbed to the Himalayan cold & wildlife.';
+    state.defeatReason = 'All survivors succumbed to the freezing Taipei cold & wildlife.';
   } else if (state.warmth <= 0 && (state.campsite.fireBuilt || state.mission.id === 'mission5')) {
     state.phase = 'defeat';
     state.warmth = 0;
@@ -1068,7 +1095,7 @@ export function applyAction(raw: RoomState, action: ClientAction, now = Date.now
             conditionalWrites: state.metrics.conditionalWrites + 1,
             lastUpdatedAt: now,
           },
-          events: makeEvent(state.events, now, 'mission', 'Flight HP-204 crashed in the Himalayas. Survive Day 1!'),
+          events: makeEvent(state.events, now, 'mission', 'Flight TP-204 crashed outside Taipei. Survive Day 1!'),
         },
       };
     }
@@ -1668,7 +1695,7 @@ export function applyAction(raw: RoomState, action: ClientAction, now = Date.now
       const p = state.players[action.playerId];
       if (!p || p.downed || p.hidingInTent || now < p.attackCooldownAt) return { state, ok: false };
       let target: WildlifeEntity | null = null;
-      let bestD = p.inventory.blade ? 0.44 : 0.3;
+      let bestD = p.inventory.blade ? 0.48 : 0.34;
       for (const w of Object.values(state.wildlife)) {
         const d = dist(p.x, p.y, w.x, w.y);
         if (d <= bestD) {
@@ -1678,58 +1705,82 @@ export function applyAction(raw: RoomState, action: ClientAction, now = Date.now
       }
       if (!target) return { state, ok: false, reason: 'No wildlife within reach.' };
 
-      const dmg = p.inventory.blade ? 34 : 10;
+      const isBigfoot = target.kind === 'bigfoot';
+      const dmg = isBigfoot ? (p.inventory.blade ? 48 : 16) : p.inventory.blade ? 34 : 10;
       const newHp = target.health - dmg;
       const nextWildlife = { ...state.wildlife };
       let pts = 0;
-      let msg = `${p.name} struck the ${target.kind} (${dmg} dmg)!`;
+      let msg = `${p.name} struck ${isBigfoot ? 'BIGFOOT' : `the ${target.kind}`} (${dmg} dmg)!`;
       let defeatedInc = 0;
       let survivedInc = 0;
 
       if (newHp <= 0) {
         delete nextWildlife[target.id];
-        pts = SCORE_VALUES.wildlifeSurvived;
+        pts = isBigfoot ? SCORE_VALUES.bigfootBoss : SCORE_VALUES.wildlifeSurvived;
         defeatedInc = 1;
         survivedInc = 1;
-        msg = `${p.name} drove off the ${target.kind}! (+${pts})`;
+        msg = isBigfoot
+          ? `${p.name} DEFEATED BIGFOOT! (+${pts})`
+          : `${p.name} drove off the ${target.kind}! (+${pts})`;
       } else {
         nextWildlife[target.id] = {
           ...target,
           health: newHp,
+          // Wolves can flee briefly; Bear & Bigfoot stand their ground
           fleeUntil: target.kind === 'wolf' ? now + 3500 : target.fleeUntil,
           state: target.kind === 'wolf' ? 'flee' : target.state,
         };
       }
 
-      return {
-        ok: true,
-        state: {
-          ...state,
-          wildlife: nextWildlife,
-          players: {
-            ...state.players,
-            [p.id]: {
-              ...p,
-              attackCooldownAt: now + 520,
-              stats: addScore(p, pts, {
-                wildlifeDefeated: p.stats.wildlifeDefeated + defeatedInc,
-                wildlifeSurvived: p.stats.wildlifeSurvived + survivedInc,
-              }),
-              lastAction: { kind: 'fight', text: `-${dmg}`, at: now },
-            },
-          },
-          events: makeEvent(state.events, now, 'wildlife', msg),
-          lastBurst: {
-            id: `hit-${now}`,
-            kind: 'wildlife',
-            x: target.x,
-            y: target.y,
-            value: newHp <= 0 ? 'REPELED!' : `-${dmg}`,
-            color: '#fde047',
-            at: now,
+      let nextState: RoomState = {
+        ...state,
+        wildlife: nextWildlife,
+        players: {
+          ...state.players,
+          [p.id]: {
+            ...p,
+            attackCooldownAt: now + 480,
+            stats: addScore(p, pts, {
+              wildlifeDefeated: p.stats.wildlifeDefeated + defeatedInc,
+              wildlifeSurvived: p.stats.wildlifeSurvived + survivedInc,
+            }),
+            lastAction: { kind: 'fight', text: `-${dmg}`, at: now },
           },
         },
+        events: makeEvent(state.events, now, 'wildlife', msg),
+        lastBurst: {
+          id: `hit-${now}`,
+          kind: newHp <= 0 && isBigfoot ? 'mission' : 'wildlife',
+          x: target.x,
+          y: target.y,
+          value: newHp <= 0 ? (isBigfoot ? 'BIGFOOT DEFEATED!' : 'REPELED!') : `-${dmg}`,
+          color: '#fde047',
+          at: now,
+        },
       };
+
+      // Update mission checks immediately — if countdown already hit 0 and Bigfoot just fell, land the helicopter!
+      nextState = updateMissionChecks(nextState, now);
+      if (
+        nextState.mission.id === 'mission5' &&
+        !nextState.mission.heliArrived &&
+        nextState.mission.rescueCountdownMs <= 0 &&
+        !isBigfootAlive(nextState)
+      ) {
+        nextState = {
+          ...nextState,
+          phase: 'helicopter_cinematic',
+          mission: { ...nextState.mission, heliArrived: true },
+          events: makeEvent(
+            nextState.events,
+            now,
+            'mission',
+            'Bigfoot is defeated! Helicopter TP-9 is clearing the fog to land!'
+          ),
+        };
+      }
+
+      return { ok: true, state: nextState };
     }
 
     case 'revivePlayer': {
@@ -2001,6 +2052,27 @@ export function applyAction(raw: RoomState, action: ClientAction, now = Date.now
         state: {
           ...s,
           events: makeEvent(s.events, now, 'wildlife', 'Wolves have detected movement nearby!'),
+        },
+      };
+    }
+
+    case 'spawnBigfoot': {
+      if (isBigfootAlive(state)) return { state, ok: false, reason: 'Bigfoot is already on the ridge!' };
+      const s = spawnWildlife(state, 'bigfoot', 0.14, -0.92, now);
+      return {
+        ok: true,
+        state: {
+          ...s,
+          events: makeEvent(s.events, now, 'wildlife', 'A massive BIGFOOT emerged from the blizzard! Defeat it!'),
+          lastBurst: {
+            id: `bigfoot-${now}`,
+            kind: 'wildlife',
+            x: 0.14,
+            y: -0.92,
+            value: 'BIGFOOT!',
+            color: '#ff6b6b',
+            at: now,
+          },
         },
       };
     }

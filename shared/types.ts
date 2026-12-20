@@ -119,7 +119,7 @@ export interface LogItem {
 
 export interface WildlifeEntity {
   id: string;
-  kind: 'wolf' | 'bear';
+  kind: 'wolf' | 'bear' | 'bigfoot';
   x: number;
   y: number;
   homeX: number;
@@ -229,7 +229,7 @@ export interface RoomState {
   temperatureC: number;
   durationMs: number;
   elapsedMs: number;
-  /** Simulated Himalayan clock in minutes (0..1440, e.g. 1080 = 18:00 evening) */
+  /** Simulated Taipei mountain clock in minutes (0..1440, e.g. 1080 = 18:00 evening) */
   clockMinutes: number;
   day: number;
   weather: WeatherKind;
@@ -290,6 +290,7 @@ export type ClientAction =
   | { type: 'simulateRace'; playerId: string }
   | { type: 'triggerBlizzard'; playerId: string }
   | { type: 'spawnWolf'; playerId: string }
+  | { type: 'spawnBigfoot'; playerId: string }
   | { type: 'ping'; playerId: string };
 
 export interface ActionResult {
@@ -301,7 +302,7 @@ export interface ActionResult {
 
 export const WORLD_LANDMARKS = {
   camp: { x: 0, y: 0, radius: 0.65, label: 'Campsite' },
-  crashSite: { x: -1.35, y: -0.35, radius: 0.52, label: 'Flight HP-204 Wreckage' },
+  crashSite: { x: -1.35, y: -0.35, radius: 0.52, label: 'Flight TP-204 Wreckage' },
   landingZone: { x: 0.08, y: -1.28, radius: 0.48, label: 'North Ridge Clearing (LZ)' },
   stream: { x: 1.32, y: 0.16, radius: 0.46, label: 'Frozen Stream' },
   deepForest: { x: 0.92, y: 0.96, radius: 0.55, label: 'Bear Hollow Woods' },
@@ -314,6 +315,7 @@ export const SCORE_VALUES = {
   medkit: 25,
   missionItem: 100,
   wildlifeSurvived: 100,
+  bigfootBoss: 500,
   missionComplete: 200,
   flareActivated: 300,
   rescueComplete: 1000,
@@ -351,7 +353,7 @@ export const PLAYER_PALETTES = [
 export const RADIO_DIALOGUE: { speaker: 'PROTAGONIST' | 'RESCUE CONTROL'; line: string }[] = [
   {
     speaker: 'PROTAGONIST',
-    line: 'Mayday! Mayday! This is an emergency. Our aircraft has crashed somewhere in the Himalayas. We have survivors. Can anyone hear me?',
+    line: 'Mayday! Mayday! This is an emergency. Our aircraft has crashed in the mountains outside Taipei. We have survivors. Can anyone hear me?',
   },
   {
     speaker: 'RESCUE CONTROL',
@@ -363,7 +365,7 @@ export const RADIO_DIALOGUE: { speaker: 'PROTAGONIST' | 'RESCUE CONTROL'; line: 
   },
   {
     speaker: 'RESCUE CONTROL',
-    line: 'We have identified your approximate location. However, heavy Himalayan fog is preventing us from locating your campsite.',
+    line: 'We have identified your approximate location. However, heavy mountain fog over Taipei is preventing us from locating your campsite.',
   },
   {
     speaker: 'RESCUE CONTROL',

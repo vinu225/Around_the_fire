@@ -1,14 +1,14 @@
-# Keep the Fire Alive: Lost in the Himalayas 🔥❄️
+# Keep the Fire Alive: Lost in Taipei 🔥❄️
 
-A story-driven, real-time co-op Himalayan survival adventure built on **AWS API Gateway (WebSocket + HTTP), AWS Lambda, Amazon DynamoDB, and AWS Amplify**.
+A story-driven, real-time co-op Taipei mountain survival adventure built on **AWS API Gateway (WebSocket + HTTP), AWS Lambda, Amazon DynamoDB, and AWS Amplify**.
 
-Flight HP-204 crashes into a freezing Himalayan forest. Explore the wreckage, establish shelter, gather resources, repel wolves & bears, restore radio contact, ignite an emergency red flare, and board the rescue helicopter — solo (with AI companions) or online with up to **4 players**.
+Flight TP-204 crashes into a freezing mountain forest outside Taipei. Explore the wreckage, establish shelter, gather resources, repel wolves & bears, restore radio contact, ignite an emergency red flare, defeat Bigfoot, and board the rescue helicopter — solo (with AI companions) or online with up to **4 players**.
 
 ---
 
 ## Story & Mission Progression
 
-1. **Prologue — The Plane Crash:** Animated opening sequence of Flight HP-204 descending through severe fog & turbulence from Himachal Pradesh.
+1. **Prologue — The Plane Crash:** Animated opening sequence of Flight TP-204 descending through severe fog & turbulence over Taipei.
 2. **Day 1 — Survive the First Night:** Explore the wreckage, collect firewood, locate rations, deploy the **Survival Tent**, build/stoke the campfire, and hold out until morning (`06:00`).
 3. **Day 2 — Explore the Forest:** Find the **Survival Blade**, gather spring water at the **Frozen Stream**, scout **Bear Hollow Woods**, and survive **Wolf & Bear** encounters (fight with `F`, flee, or hide inside the tent to skip `+1` simulated hour).
 4. **Mission 3 — Restore Radio Contact:** Recover the **Emergency Radio Battery**, install it at camp, and complete the interactive **Mayday ↔ Rescue Control** dialogue cinematic.

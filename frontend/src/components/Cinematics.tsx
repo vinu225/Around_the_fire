@@ -6,8 +6,8 @@ export function PrologueCinematic({ onComplete }: { onComplete: () => void }) {
   const [step, setStep] = useState(0);
   const scenes = [
     {
-      title: 'Himachal Pradesh · 17:45',
-      text: 'Flight HP-204 climbs through dense winter cloud cover above the Himalayan ridge.',
+      title: 'Taipei · 17:45',
+      text: 'Flight TP-204 climbs through dense winter cloud cover above the mountains of Taipei.',
       bg: 'from-slate-900 via-sky-950 to-slate-950',
     },
     {
@@ -39,7 +39,7 @@ export function PrologueCinematic({ onComplete }: { onComplete: () => void }) {
   return (
     <div className={`fixed inset-0 z-40 flex flex-col items-center justify-between bg-gradient-to-b ${current.bg} p-8 text-center transition-colors duration-700`}>
       <div className="flex w-full max-w-2xl items-center justify-between text-xs text-slate-300/80">
-        <span className="font-mono-num uppercase tracking-[0.2em]">Prologue · Flight HP-204</span>
+        <span className="font-mono-num uppercase tracking-[0.2em]">Prologue · Flight TP-204</span>
         <button
           type="button"
           onClick={onComplete}
@@ -162,7 +162,7 @@ export function FlareCinematic({ onComplete }: { onComplete: () => void }) {
       <Flame className="h-16 w-16 animate-bounce text-rose-300 drop-shadow-[0_0_32px_rgba(255,70,70,0.95)]" />
       <h2 className="font-display mt-4 text-4xl font-bold text-rose-100">Red Signal Flare Active!</h2>
       <p className="mt-2 max-w-md text-sm text-rose-100/90">
-        Crimson smoke pierces the Himalayan fog. Rescue Control confirms your beacon — helicopter arrives in 3 simulated hours!
+        Crimson smoke pierces the mountain fog over Taipei. Rescue Control confirms your beacon — helicopter arrives in 3 simulated hours!
       </p>
       <button
         type="button"
@@ -184,7 +184,7 @@ export function HelicopterCinematic({ onComplete }: { onComplete: () => void }) 
   return (
     <div className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900/90 via-sky-950/80 to-slate-950/95 p-6 text-center backdrop-blur-sm">
       <Navigation className="h-14 w-14 animate-pulse text-amber-300 drop-shadow-[0_0_24px_rgba(253,224,71,0.85)]" />
-      <h2 className="font-display mt-4 text-4xl font-bold text-amber-50">Helicopter HP-9 Inbound!</h2>
+      <h2 className="font-display mt-4 text-4xl font-bold text-amber-50">Helicopter TP-9 Inbound!</h2>
       <p className="mt-2 max-w-md text-sm text-sky-100/90">
         Searchlight sweeping through the blizzard — rush to the North Ridge Landing Zone (LZ) and press E to board!
       </p>

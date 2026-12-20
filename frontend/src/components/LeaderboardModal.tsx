@@ -13,7 +13,7 @@ const FALLBACK_INDIVIDUAL: LeaderboardEntry[] = [
     id: 'local-1',
     name: 'Aarav',
     score: 2680,
-    roomCode: 'HIM204',
+    roomCode: 'TPE204',
     missionsCompleted: 5,
     resourcesCollected: 19,
     wildlifeSurvived: 3,
@@ -43,7 +43,7 @@ const FALLBACK_TEAMS: TeamLeaderboardEntry[] = [
   {
     id: 'local-team-1',
     teamName: 'Straw Hats · Vinu & Bilal',
-    roomCode: 'HP204X',
+    roomCode: 'TP204X',
     teamScore: 5120,
     playersRescued: 2,
     totalPlayers: 2,

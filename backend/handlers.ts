@@ -1,5 +1,5 @@
 /**
- * AWS Lambda Handlers for Keep the Fire Alive: Lost in the Himalayas.
+ * AWS Lambda Handlers for Keep the Fire Alive: Lost in Taipei.
  * - Real-time WebSocket room sync with DynamoDB optimistic locking
  * - Decoupled server-validated Individual & Team Leaderboards
  */

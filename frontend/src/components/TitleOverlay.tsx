@@ -37,7 +37,7 @@ export function TitleOverlay({
         <div className="pointer-events-auto mb-2.5 flex items-center gap-2">
           <div className="flex items-center gap-2 rounded-full glass-pill px-3.5 py-1 text-[11px] font-medium tracking-wide text-amber-100/90">
             <Sparkles className="h-3 w-3 text-amber-300" />
-            <span>Lost in the Himalayas · Co-op Survival on AWS</span>
+            <span>Lost in Taipei · Co-op Survival on AWS</span>
           </div>
           <button
             type="button"
@@ -53,7 +53,7 @@ export function TitleOverlay({
           <span>Keep the Fire Alive</span>
         </h1>
         <p className="mt-1.5 max-w-lg text-xs font-medium text-sky-100/85 drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)] sm:text-sm">
-          Flight HP-204 went down in the Himalayas. Build shelter, fend off wolves, restore the radio, light the flare, and board rescue.
+          Flight TP-204 went down in the mountains outside Taipei. Build shelter, fend off wolves, restore the radio, light the flare, and board rescue.
         </p>
       </div>
 

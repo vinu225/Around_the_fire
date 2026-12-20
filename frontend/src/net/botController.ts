@@ -27,10 +27,24 @@ export function computeBotActions(state: RoomState, dtSec: number): ClientAction
       actions.push({ type: 'useItem', playerId: bot.id, kind: 'water' });
     }
 
-    // Repel close wolf if near camp
-    const closeWolf = wolves.find((w) => Math.hypot(w.x - bot.x, w.y - bot.y) < 0.34);
-    if (closeWolf) {
+    // Repel close wolf or actively rally to fight Bigfoot during rescue!
+    const closeEnemy = wolves.find((w) => Math.hypot(w.x - bot.x, w.y - bot.y) < (w.kind === 'bigfoot' ? 0.42 : 0.34));
+    if (closeEnemy) {
       actions.push({ type: 'attackWildlife', playerId: bot.id });
+    }
+    const bigfoot = wolves.find((w) => w.kind === 'bigfoot');
+    if (bigfoot && !bot.carrying && bot.inventory.wood === 0) {
+      const d = Math.hypot(bigfoot.x - bot.x, bigfoot.y - bot.y);
+      if (d > 0.3) {
+        const step = Math.min(d, speed * 1.1 * dtSec);
+        actions.push({
+          type: 'move',
+          playerId: bot.id,
+          x: bot.x + ((bigfoot.x - bot.x) / d) * step,
+          y: bot.y + ((bigfoot.y - bot.y) / d) * step,
+        });
+      }
+      return;
     }
 
     // Stoke campfire when carrying wood
