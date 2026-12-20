@@ -74,6 +74,15 @@ interface StoneProp {
   hasPebble: boolean;
 }
 
+interface BorderProp {
+  kind: 'mountain' | 'giantBoulder' | 'denseTree' | 'fallenTree';
+  wx: number;
+  wy: number;
+  scale: number;
+  angle: number; // Tangent orientation for fallen trunks or seed tilt
+  variant: number;
+}
+
 interface DyingWildlifeAnim {
   id: string;
   kind: 'wolf' | 'bear' | 'bigfoot';
@@ -100,6 +109,7 @@ export class WinterRenderer {
   private floats: FloatingText[] = [];
   private trees: TreeProp[] = [];
   private stones: StoneProp[] = [];
+  private borderProps: BorderProp[] = [];
   private dyingAnims = new Map<string, DyingWildlifeAnim>();
   private playerVisuals = new Map<string, InterpolatedPlayer>();
   private windStreaks: { x: number; y: number; len: number; speed: number; alpha: number }[] = [];
@@ -144,22 +154,144 @@ export class WinterRenderer {
       return seed / 0xffffffff;
     };
 
-    for (let i = 0; i < 240; i++) {
+    // Interior forest pines (stay inside the natural outer border)
+    for (let i = 0; i < 165; i++) {
       const a = rand() * Math.PI * 2;
-      const r = 0.72 + Math.pow(rand(), 0.76) * 4.28;
-      const wx = Math.cos(a) * r * 1.06;
+      const r = 0.72 + Math.pow(rand(), 0.8) * (ARENA_MAX_RADIUS - 1.05);
+      const wx = Math.cos(a) * r;
       const wy = Math.sin(a) * r;
       const tooClose = landmarks.some((lm) => Math.hypot(wx - lm.x, wy - lm.y) < lm.radius * 0.92);
       if (tooClose) continue;
       this.trees.push({
         wx,
         wy,
-        scale: 0.78 + rand() * 0.56,
+        scale: 0.76 + rand() * 0.52,
         hueShift: (rand() - 0.5) * 16,
         swayOffset: rand() * Math.PI * 2,
       });
     }
     this.trees.sort((a, b) => a.wy - b.wy);
+
+    // CONTINUOUS 360° NATURAL VALLEY BOUNDARY (replaces dotted circle!)
+    // 4 seamlessly overlapping sections:
+    //   North (1.15π–1.82π): Mountain Ridge & Giant Boulders
+    //   East  (1.82π–0.34π): Dense Pine Forest Wall
+    //   South (0.34π–0.80π): Fallen Trees & Deadfall Timber Barrier
+    //   West  (0.80π–1.15π): Giant Boulders & Pine Transition
+    const seamOverlap = 0.12;
+    const isInAngle = (a: number, start: number, end: number) => {
+      const n = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      if (start <= end) return n >= start && n <= end;
+      return n >= start || n <= end;
+    };
+
+    // Pass 1: Continuous inner/mid rim packing with zero gaps (every ~0.045 rad)
+    const rimSteps = 144;
+    for (let i = 0; i < rimSteps; i++) {
+      const a = (i / rimSteps) * Math.PI * 2;
+      const jitterR = (rand() - 0.5) * 0.14;
+      const rimR = ARENA_MAX_RADIUS + 0.14 + jitterR;
+      const wx = Math.cos(a) * rimR;
+      const wy = Math.sin(a) * rimR;
+
+      const inMountain = isInAngle(a, Math.PI * 1.15 - seamOverlap, Math.PI * 1.82 + seamOverlap);
+      const inEastForest = isInAngle(a, Math.PI * 1.82 - seamOverlap, Math.PI * 0.34 + seamOverlap);
+      const inFallen = isInAngle(a, Math.PI * 0.34 - seamOverlap, Math.PI * 0.8 + seamOverlap);
+      const inWestBoulders = isInAngle(a, Math.PI * 0.8 - seamOverlap, Math.PI * 1.15 + seamOverlap);
+
+      if (inMountain) {
+        // Jagged mountains backed by giant boulders
+        if (i % 3 === 0) {
+          this.borderProps.push({
+            kind: 'mountain',
+            wx: Math.cos(a) * (ARENA_MAX_RADIUS + 0.44 + rand() * 0.2),
+            wy: Math.sin(a) * (ARENA_MAX_RADIUS + 0.44 + rand() * 0.2),
+            scale: 1.05 + rand() * 0.55,
+            angle: (rand() - 0.5) * 0.15,
+            variant: i % 3,
+          });
+        }
+        this.borderProps.push({
+          kind: 'giantBoulder',
+          wx: Math.cos(a) * (ARENA_MAX_RADIUS + 0.14 + rand() * 0.12),
+          wy: Math.sin(a) * (ARENA_MAX_RADIUS + 0.14 + rand() * 0.12),
+          scale: 0.92 + rand() * 0.48,
+          angle: (rand() - 0.5) * 0.4,
+          variant: i % 2,
+        });
+      }
+
+      if (inEastForest) {
+        // Tight double-layered impassable dense pine forest wall
+        this.borderProps.push({
+          kind: 'denseTree',
+          wx,
+          wy,
+          scale: 1.05 + rand() * 0.46,
+          angle: (rand() - 0.5) * 14,
+          variant: i % 3,
+        });
+        if (i % 2 === 0) {
+          const backR = ARENA_MAX_RADIUS + 0.48 + rand() * 0.22;
+          this.borderProps.push({
+            kind: 'denseTree',
+            wx: Math.cos(a + 0.02) * backR,
+            wy: Math.sin(a + 0.02) * backR,
+            scale: 1.2 + rand() * 0.48,
+            angle: (rand() - 0.5) * 14,
+            variant: (i + 1) % 3,
+          });
+        }
+      }
+
+      if (inFallen) {
+        // Continuous deadfall barrier of fallen snow-covered trunks tangent to the circle
+        if (i % 2 === 0) {
+          const tangent = a + Math.PI / 2 + (rand() - 0.5) * 0.22;
+          this.borderProps.push({
+            kind: 'fallenTree',
+            wx: Math.cos(a) * (ARENA_MAX_RADIUS + 0.12 + rand() * 0.1),
+            wy: Math.sin(a) * (ARENA_MAX_RADIUS + 0.12 + rand() * 0.1),
+            scale: 0.98 + rand() * 0.36,
+            angle: tangent,
+            variant: i % 2,
+          });
+        }
+        // Secondary outer deadfall / boulder backing so zero horizon gaps appear
+        if (i % 3 === 1) {
+          this.borderProps.push({
+            kind: 'giantBoulder',
+            wx: Math.cos(a) * (ARENA_MAX_RADIUS + 0.34 + rand() * 0.14),
+            wy: Math.sin(a) * (ARENA_MAX_RADIUS + 0.34 + rand() * 0.14),
+            scale: 0.8 + rand() * 0.35,
+            angle: (rand() - 0.5) * 0.3,
+            variant: i % 2,
+          });
+        }
+      }
+
+      if (inWestBoulders) {
+        this.borderProps.push({
+          kind: 'giantBoulder',
+          wx: Math.cos(a) * (ARENA_MAX_RADIUS + 0.12 + rand() * 0.14),
+          wy: Math.sin(a) * (ARENA_MAX_RADIUS + 0.12 + rand() * 0.14),
+          scale: 1.0 + rand() * 0.48,
+          angle: (rand() - 0.5) * 0.35,
+          variant: i % 2,
+        });
+        if (i % 2 === 0) {
+          this.borderProps.push({
+            kind: 'denseTree',
+            wx: Math.cos(a) * (ARENA_MAX_RADIUS + 0.46 + rand() * 0.18),
+            wy: Math.sin(a) * (ARENA_MAX_RADIUS + 0.46 + rand() * 0.18),
+            scale: 1.12 + rand() * 0.42,
+            angle: (rand() - 0.5) * 14,
+            variant: i % 3,
+          });
+        }
+      }
+    }
+    this.borderProps.sort((a, b) => a.wy - b.wy);
 
     // Seed crisp rounded white snow stones matching the reference art
     const presetStones: [number, number, number, boolean][] = [
@@ -318,6 +450,16 @@ export class WinterRenderer {
       drawables.push({ sortY: p.y, draw: () => this.drawTree(ctx, tree, p.x, p.y, daylight) });
     }
 
+    // Continuous natural valley boundary (mountains, giant boulders, dense forest, fallen trees)
+    for (const bp of this.borderProps) {
+      const p = this.toScreen(bp.wx, bp.wy);
+      if (p.x < -210 || p.x > width + 210 || p.y < -230 || p.y > height + 210) continue;
+      drawables.push({
+        sortY: p.y + (bp.kind === 'mountain' ? -24 : bp.kind === 'fallenTree' ? 2 : 0),
+        draw: () => this.drawBorderProp(ctx, bp, p.x, p.y, daylight),
+      });
+    }
+
     // Rounded snow-covered stones & pebbles (from reference art)
     for (const stone of this.stones) {
       const p = this.toScreen(stone.wx, stone.wy);
@@ -460,23 +602,220 @@ export class WinterRenderer {
       ctx.ellipse(p.x, p.y, rx * this.scale, ry * this.scale * 0.78, 0.2, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Subtle outer playable valley boundary ring
-    const center = this.toScreen(0, 0);
-    ctx.strokeStyle = 'rgba(186, 218, 245, 0.14)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([14, 16]);
+    ctx.restore();
+  }
+
+  private drawBorderProp(
+    ctx: CanvasRenderingContext2D,
+    bp: BorderProp,
+    x: number,
+    y: number,
+    daylight: number
+  ) {
+    if (bp.kind === 'mountain') {
+      this.drawBorderMountain(ctx, bp, x, y, daylight);
+    } else if (bp.kind === 'giantBoulder') {
+      this.drawBorderBoulder(ctx, bp, x, y, daylight);
+    } else if (bp.kind === 'fallenTree') {
+      this.drawFallenTree(ctx, bp, x, y);
+    } else {
+      this.drawTree(
+        ctx,
+        { wx: bp.wx, wy: bp.wy, scale: bp.scale, hueShift: bp.angle, swayOffset: bp.variant * 2.1 },
+        x,
+        y,
+        daylight
+      );
+    }
+  }
+
+  private drawBorderMountain(
+    ctx: CanvasRenderingContext2D,
+    bp: BorderProp,
+    x: number,
+    y: number,
+    daylight: number
+  ) {
+    const s = bp.scale;
+    const h = (118 + bp.variant * 18) * s;
+    const w = (74 + bp.variant * 10) * s;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Base shadow skirt
+    ctx.fillStyle = 'rgba(8, 14, 26, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(
-      center.x,
-      center.y,
-      ARENA_MAX_RADIUS * this.scale,
-      ARENA_MAX_RADIUS * this.scale * 0.78,
-      0,
-      0,
-      Math.PI * 2
-    );
+    ctx.ellipse(0, 12, w * 0.92, 22 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark slate mountain crag body
+    const shadeR = Math.round(46 + daylight * 28);
+    const shadeG = Math.round(60 + daylight * 32);
+    const shadeB = Math.round(82 + daylight * 36);
+    ctx.fillStyle = `rgb(${shadeR},${shadeG},${shadeB})`;
+    ctx.strokeStyle = '#141923';
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-w, 12);
+    ctx.lineTo(-w * 0.52, -h * 0.52);
+    ctx.lineTo(0, -h);
+    ctx.lineTo(w * 0.48, -h * 0.46);
+    ctx.lineTo(w, 12);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
-    ctx.setLineDash([]);
+
+    // Sunlit snowy left facet
+    ctx.fillStyle = `rgba(232, 242, 252, ${0.84 + daylight * 0.12})`;
+    ctx.beginPath();
+    ctx.moveTo(0, -h);
+    ctx.lineTo(-w * 0.52, -h * 0.52);
+    ctx.lineTo(-w * 0.16, -h * 0.36);
+    ctx.lineTo(-w * 0.04, -h * 0.5);
+    ctx.lineTo(w * 0.12, -h * 0.38);
+    ctx.lineTo(w * 0.24, -h * 0.54);
+    ctx.closePath();
+    ctx.fill();
+
+    // Deep cool right shadow plane
+    ctx.fillStyle = 'rgba(22, 34, 54, 0.34)';
+    ctx.beginPath();
+    ctx.moveTo(0, -h);
+    ctx.lineTo(w * 0.48, -h * 0.46);
+    ctx.lineTo(w, 12);
+    ctx.lineTo(w * 0.08, 12);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  private drawBorderBoulder(
+    ctx: CanvasRenderingContext2D,
+    bp: BorderProp,
+    x: number,
+    y: number,
+    daylight: number
+  ) {
+    const s = bp.scale;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Contact shadow
+    ctx.fillStyle = 'rgba(6, 12, 24, 0.46)';
+    ctx.beginPath();
+    ctx.ellipse(2 * s, 10 * s, 40 * s, 13 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Giant faceted granite boulder
+    const rBase = Math.round(88 + daylight * 24);
+    const gBase = Math.round(102 + daylight * 24);
+    const bBase = Math.round(122 + daylight * 24);
+    ctx.fillStyle = `rgb(${rBase},${gBase},${bBase})`;
+    ctx.strokeStyle = '#141923';
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-36 * s, 10 * s);
+    ctx.lineTo(-32 * s, -16 * s);
+    ctx.lineTo(-10 * s, -34 * s);
+    ctx.lineTo(20 * s, -30 * s);
+    ctx.lineTo(36 * s, -6 * s);
+    ctx.lineTo(34 * s, 10 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Snow cap draped over top of boulder
+    ctx.fillStyle = '#ebf4fc';
+    ctx.beginPath();
+    ctx.moveTo(-29 * s, -14 * s);
+    ctx.lineTo(-10 * s, -33 * s);
+    ctx.lineTo(19 * s, -29 * s);
+    ctx.lineTo(27 * s, -14 * s);
+    ctx.quadraticCurveTo(6 * s, -7 * s, -6 * s, -15 * s);
+    ctx.quadraticCurveTo(-18 * s, -8 * s, -29 * s, -14 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  private drawFallenTree(ctx: CanvasRenderingContext2D, bp: BorderProp, x: number, y: number) {
+    const s = bp.scale;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Shadow under fallen trunk
+    ctx.fillStyle = 'rgba(6, 12, 24, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(0, 10 * s, 54 * s, 11 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    // Flatten visual rotation slightly so trunks hug isometric valley floor naturally
+    ctx.rotate(Math.sin(bp.angle) * 0.28);
+
+    // Broken twigs poking off trunk
+    ctx.strokeStyle = '#3b2419';
+    ctx.lineWidth = 4 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-18 * s, -4 * s);
+    ctx.lineTo(-28 * s, -19 * s);
+    ctx.moveTo(12 * s, -4 * s);
+    ctx.lineTo(24 * s, -17 * s);
+    ctx.stroke();
+
+    // Thick fallen pine trunk
+    ctx.fillStyle = '#6c4328';
+    ctx.strokeStyle = '#141923';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(-52 * s, -11 * s, 104 * s, 21 * s, 8 * s);
+    ctx.fill();
+    ctx.stroke();
+
+    // Bark grain ridge
+    ctx.strokeStyle = 'rgba(42, 24, 14, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-36 * s, 1 * s);
+    ctx.lineTo(34 * s, 1 * s);
+    ctx.moveTo(-24 * s, 6 * s);
+    ctx.lineTo(20 * s, 6 * s);
+    ctx.stroke();
+
+    // Cut / splintered end wood rings
+    ctx.fillStyle = '#e2bf96';
+    ctx.strokeStyle = '#141923';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(50 * s, -0.5 * s, 6.5 * s, 9.5 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Upturned root stub on opposite end
+    if (bp.variant === 0) {
+      ctx.strokeStyle = '#4e2f1c';
+      ctx.lineWidth = 5 * s;
+      ctx.beginPath();
+      ctx.moveTo(-48 * s, -4 * s);
+      ctx.lineTo(-60 * s, -16 * s);
+      ctx.moveTo(-48 * s, 2 * s);
+      ctx.lineTo(-62 * s, 9 * s);
+      ctx.stroke();
+    }
+
+    // Snow blanket draped along top of fallen trunk
+    ctx.fillStyle = '#ebf4fc';
+    ctx.beginPath();
+    ctx.ellipse(-18 * s, -9.5 * s, 22 * s, 4.8 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(18 * s, -9.5 * s, 20 * s, 4.4 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
     ctx.restore();
   }
 
