@@ -25,9 +25,12 @@ export const ROUND_DURATION_MS = 360_000; // Full story benchmark
 export const FIRE_RADIUS = 0.22;
 export const CLAIM_RADIUS = 0.26;
 export const INTERACT_RADIUS = 0.34;
-export const ARENA_MAX_RADIUS = 1.88;
+export const ARENA_MAX_RADIUS = 4.4;
+export const OUTSKIRT_MIN_RADIUS = 2.05;
+export const OUTSKIRT_MAX_RADIUS = 4.05;
+export const MAX_OUTSKIRT_DROPS = 10;
 export const ROOM_TTL_SECONDS = 3600;
-export const MAX_LOGS = 12;
+export const MAX_LOGS = 26;
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -225,13 +228,13 @@ function spawnLog(state: RoomState, now: number, nearX?: number, nearY?: number)
   if (nearX !== undefined && nearY !== undefined) {
     const a = r1 * Math.PI * 2;
     const d = 0.25 + r2 * 0.4;
-    x = clamp(nearX + Math.cos(a) * d, -1.75, 1.75);
-    y = clamp(nearY + Math.sin(a) * d, -1.65, 1.65);
+    x = clamp(nearX + Math.cos(a) * d, -4.15, 4.15);
+    y = clamp(nearY + Math.sin(a) * d, -4.05, 4.05);
   } else {
     const angle = r1 * Math.PI * 2;
-    const radius = 0.42 + r2 * 1.25;
-    x = clamp(Math.cos(angle) * radius, -1.72, 1.72);
-    y = clamp(Math.sin(angle) * radius, -1.62, 1.62);
+    const radius = 0.5 + r2 * 3.4;
+    x = clamp(Math.cos(angle) * radius, -4.1, 4.1);
+    y = clamp(Math.sin(angle) * radius, -4.0, 4.0);
   }
 
   let kind: LogKind = 'pine';
@@ -253,6 +256,41 @@ function spawnLog(state: RoomState, now: number, nearX?: number, nearY?: number)
     ...state,
     seed: s,
     logs: { ...state.logs, [id]: log },
+  };
+}
+
+/** Spawns random food or medkit drops strictly in the outer outskirts ring of the map */
+function spawnOutskirtSupply(state: RoomState, now: number, announce = false): RoomState {
+  let r1: number, r2: number, r3: number, r4: number;
+  let s = state.seed;
+  [r1, s] = nextRand(s);
+  [r2, s] = nextRand(s);
+  [r3, s] = nextRand(s);
+  [r4, s] = nextRand(s);
+
+  const angle = r1 * Math.PI * 2;
+  const radius = OUTSKIRT_MIN_RADIUS + r2 * (OUTSKIRT_MAX_RADIUS - OUTSKIRT_MIN_RADIUS);
+  const x = Math.cos(angle) * radius;
+  const y = Math.sin(angle) * radius;
+  const kind: ItemKind = r3 < 0.62 ? 'food' : 'medkit';
+  const amount = kind === 'food' && r4 > 0.58 ? 2 : 1;
+  const id = `outskirt-${kind}-${now}-${s.toString(36).slice(-4)}`;
+
+  return {
+    ...state,
+    seed: s,
+    items: {
+      ...state.items,
+      [id]: makeWorldItem(id, kind, x, y, now, amount),
+    },
+    events: announce
+      ? makeEvent(
+          state.events,
+          now,
+          'info',
+          `Supply drop spotted in the outer woods (${kind === 'medkit' ? 'First Aid' : 'Trail Rations'})!`
+        )
+      : state.events,
   };
 }
 
@@ -515,6 +553,11 @@ export function createRoomState(
   state = spawnLog(state, now + 3, -1.18, -0.02);
   state = spawnLog(state, now + 4, 0.72, -0.45);
   state = spawnLog(state, now + 5, -0.25, 0.78);
+
+  // Seed random food & medkit drops across the outer outskirts region
+  for (let i = 0; i < 6; i++) {
+    state = spawnOutskirtSupply(state, now + 10 + i, false);
+  }
   return state;
 }
 
@@ -896,8 +939,8 @@ export function advanceState(raw: RoomState, now = Date.now()): RoomState {
       const ax = entity.x - 0;
       const ay = entity.y - 0;
       const len = Math.max(0.01, Math.hypot(ax, ay));
-      entity.x = clamp(entity.x + (ax / len) * 0.65 * dtSec, -1.82, 1.82);
-      entity.y = clamp(entity.y + (ay / len) * 0.65 * dtSec, -1.72, 1.72);
+      entity.x = clamp(entity.x + (ax / len) * 0.65 * dtSec, -4.25, 4.25);
+      entity.y = clamp(entity.y + (ay / len) * 0.65 * dtSec, -4.15, 4.15);
       entity.facingX = ax / len;
       nextWildlife[wid] = entity;
       continue;
@@ -994,10 +1037,15 @@ export function advanceState(raw: RoomState, now = Date.now()): RoomState {
     state.recentKills = state.recentKills.filter((k) => now - k.at < 2200);
   }
 
-  // Periodic firewood respawn
+  // Periodic firewood & outer-region food/medkit supply drops
   if (Object.keys(state.logs).length < MAX_LOGS && now >= state.nextLogSpawnAt) {
     state = spawnLog(state, now);
     state.nextLogSpawnAt = now + 4600;
+  }
+  const outskirtCount = Object.keys(state.items).filter((id) => id.startsWith('outskirt-')).length;
+  if (outskirtCount < MAX_OUTSKIRT_DROPS && now >= state.nextWildlifeCheckAt) {
+    state = spawnOutskirtSupply(state, now, true);
+    state.nextWildlifeCheckAt = now + 14_000;
   }
 
   // Update Mission objectives & progression

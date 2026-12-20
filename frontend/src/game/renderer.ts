@@ -9,7 +9,7 @@
  *  - Active Red Emergency Flare beacon & Rescue Helicopter landing with searchlight
  *  - Mission landmark edge compass arrow so players never get lost in fog
  */
-import { CLAIM_RADIUS, FIRE_RADIUS, INTERACT_RADIUS } from '@shared/gameEngine';
+import { ARENA_MAX_RADIUS, CLAIM_RADIUS, FIRE_RADIUS, INTERACT_RADIUS } from '@shared/gameEngine';
 import {
   ITEM_META,
   LOG_META,
@@ -144,10 +144,10 @@ export class WinterRenderer {
       return seed / 0xffffffff;
     };
 
-    for (let i = 0; i < 78; i++) {
+    for (let i = 0; i < 240; i++) {
       const a = rand() * Math.PI * 2;
-      const r = 0.72 + rand() * 1.48;
-      const wx = Math.cos(a) * r * 1.1;
+      const r = 0.72 + Math.pow(rand(), 0.76) * 4.28;
+      const wx = Math.cos(a) * r * 1.06;
       const wy = Math.sin(a) * r;
       const tooClose = landmarks.some((lm) => Math.hypot(wx - lm.x, wy - lm.y) < lm.radius * 0.92);
       if (tooClose) continue;
@@ -176,9 +176,9 @@ export class WinterRenderer {
     for (const [wx, wy, scale, hasPebble] of presetStones) {
       this.stones.push({ wx, wy, scale, hasPebble });
     }
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 38; i++) {
       const a = rand() * Math.PI * 2;
-      const r = 0.78 + rand() * 1.12;
+      const r = 0.78 + rand() * 3.35;
       const wx = Math.cos(a) * r;
       const wy = Math.sin(a) * r;
       if (landmarks.some((lm) => Math.hypot(wx - lm.x, wy - lm.y) < lm.radius * 0.68)) continue;
@@ -243,8 +243,8 @@ export class WinterRenderer {
 
     // Smooth camera follow toward local player (or campfire on title preview)
     const me = state.players[localPlayerId];
-    const targetCamX = !isTitlePreview && me && state.phase === 'playing' ? me.x * 0.82 : 0;
-    const targetCamY = !isTitlePreview && me && state.phase === 'playing' ? me.y * 0.82 : 0;
+    const targetCamX = !isTitlePreview && me && state.phase === 'playing' ? me.x * 0.96 : 0;
+    const targetCamY = !isTitlePreview && me && state.phase === 'playing' ? me.y * 0.96 : 0;
     this.camX += (targetCamX - this.camX) * Math.min(1, dt * 5.2);
     this.camY += (targetCamY - this.camY) * Math.min(1, dt * 5.2);
 
@@ -445,6 +445,14 @@ export class WinterRenderer {
       [0.9, -0.6, 0.65, 0.35],
       [-1.1, 0.7, 0.7, 0.38],
       [0.6, 0.9, 0.85, 0.42],
+      [-2.1, -1.6, 0.95, 0.48],
+      [2.2, -1.4, 0.9, 0.45],
+      [-2.2, 1.8, 1.0, 0.5],
+      [2.0, 1.9, 0.95, 0.46],
+      [-3.4, -0.4, 1.15, 0.58],
+      [3.4, 0.5, 1.1, 0.55],
+      [-1.2, -3.2, 1.15, 0.55],
+      [1.4, 3.2, 1.12, 0.54],
     ];
     for (const [wx, wy, rx, ry] of drifts) {
       const p = this.toScreen(wx, wy);
@@ -452,6 +460,23 @@ export class WinterRenderer {
       ctx.ellipse(p.x, p.y, rx * this.scale, ry * this.scale * 0.78, 0.2, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Subtle outer playable valley boundary ring
+    const center = this.toScreen(0, 0);
+    ctx.strokeStyle = 'rgba(186, 218, 245, 0.14)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([14, 16]);
+    ctx.beginPath();
+    ctx.ellipse(
+      center.x,
+      center.y,
+      ARENA_MAX_RADIUS * this.scale,
+      ARENA_MAX_RADIUS * this.scale * 0.78,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.stroke();
+    ctx.setLineDash([]);
     ctx.restore();
   }
 

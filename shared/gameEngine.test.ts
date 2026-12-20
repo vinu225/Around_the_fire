@@ -125,3 +125,15 @@ test('Bigfoot spawns on Mission 5 after flare and blocks helicopter landing unti
   assert.equal(state.phase, 'helicopter_cinematic');
   assert.ok(state.players.p1.stats.score >= 500, 'Bigfoot boss bonus must be awarded');
 });
+
+test('random food and medkit drops spawn strictly in the outer outskirts ring', () => {
+  const now = 1_700_000_000_000;
+  const state = createRoomState('OUT440', 'p1', 'Vinu', 0, now, false);
+  const outskirtDrops = Object.values(state.items).filter((i) => i.id.startsWith('outskirt-'));
+  assert.equal(outskirtDrops.length, 6);
+  for (const drop of outskirtDrops) {
+    const r = Math.hypot(drop.x, drop.y);
+    assert.ok(drop.kind === 'food' || drop.kind === 'medkit', `unexpected kind ${drop.kind}`);
+    assert.ok(r >= 2.0 && r <= 4.4, `drop radius ${r} outside outskirts ring`);
+  }
+});
